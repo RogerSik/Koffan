@@ -7,7 +7,7 @@ on:
 
 env:
   IMAGE: ghcr.io/rogersik/koffan
-  TAG: v2.21.0-prices.2
+  TAG: v2.21.0-prices.3
 
 jobs:
   test:
