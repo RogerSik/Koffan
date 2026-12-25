@@ -1,0 +1,59 @@
+# Fork only: image of upstream plus own feature branches. Never part of an upstream PR.
+name: Fork image
+
+on:
+  push:
+    branches: ["build/ghcr"]
+
+env:
+  IMAGE: ghcr.io/rogersik/koffan
+  TAG: v2.21.0-prices.1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - run: go test ./...
+          - run: npm ci && npm test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: ${{ matrix.run }}
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Refuse to overwrite a published tag
+        run: |
+          if docker manifest inspect "$IMAGE:$TAG" >/dev/null 2>&1; then
+            echo "::error::$IMAGE:$TAG exists, raise TAG"; exit 1
+          fi
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          labels: org.opencontainers.image.source=https://github.com/RogerSik/Koffan
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
